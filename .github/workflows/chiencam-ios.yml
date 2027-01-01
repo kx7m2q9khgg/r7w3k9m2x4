@@ -1,6 +1,6 @@
 name: ChienCam iPhone
 on:
-  push: { branches: [app-ios] }
+  push: { branches: [app-ios], paths: ["ios/**"] }
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
