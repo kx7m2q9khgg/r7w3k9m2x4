@@ -1,0 +1,5 @@
+ios/build/
+ios/Payload/
+ios/*.xcodeproj
+ios/Info.plist
+node_modules/

@@ -1,0 +1,54 @@
+name: ChienCam iPhone
+on:
+  push: { branches: [app-ios] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && cd ios && xcodegen generate
+      - name: Compiler pour iPhone
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -project ChienCam.xcodeproj -scheme ChienCam -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: unre|BUILD" 
+          APP=build/Build/Products/Release-iphoneos/ChienCam.app
+          test -d "$APP/Frameworks/WebRTC.framework"
+          plutil -p "$APP/Info.plist" | grep -A2 -E "UIBackgroundModes|NSMicro"
+          mkdir -p Payload && cp -R "$APP" Payload/ && zip -qry ../ChienCam.ipa Payload && ls -lh ../ChienCam.ipa
+      - name: Tester dans le simulateur, app en arrière-plan
+        id: test
+        continue-on-error: true
+        run: |
+          cd ios
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;print([d['udid'] for k,v in json.load(sys.stdin)['devices'].items() if 'iOS' in k for d in v if d['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID
+          xcodebuild -project ChienCam.xcodeproj -scheme ChienCam -configuration Debug -destination "id=$UDID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD"
+          xcrun simctl install $UDID build/Build/Products/Debug-iphonesimulator/ChienCam.app
+          xcrun simctl privacy $UDID grant microphone fr.kikioff.chiencam
+          mkdir -p ../shots
+          xcrun simctl launch $UDID fr.kikioff.chiencam; sleep 6
+          xcrun simctl io $UDID screenshot ../shots/1-accueil.png
+          xcrun simctl terminate $UDID fr.kikioff.chiencam
+          CODE="test-ci-$RANDOM$RANDOM"
+          xcrun simctl launch $UDID fr.kikioff.chiencam -cc_code "$CODE" -cc_run YES; sleep 15
+          xcrun simctl io $UDID screenshot ../shots/2-station.png
+          xcrun simctl launch $UDID com.apple.Preferences; sleep 45
+          xcrun simctl io $UDID screenshot ../shots/3-arriere-plan.png
+          cd test && npm init -y >/dev/null && npm i playwright >/dev/null && npx playwright install chromium >/dev/null
+          R=0; node viewer.mjs ../../indexv5t.html "$CODE" ../../shots/5-viewer.png || R=1
+          xcrun simctl launch $UDID fr.kikioff.chiencam; sleep 3
+          xcrun simctl io $UDID screenshot ../../shots/6-retour.png
+          ls ~/Library/Logs/DiagnosticReports | grep -i chiencam && R=1
+          exit $R
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures, path: shots }
+      - name: Publier l'IPA
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view chiencam >/dev/null 2>&1 || gh release create chiencam --target app-ios --title "ChienCam pour iPhone" --notes "App Station pour l'iPhone de la maison."
+          gh release upload chiencam ChienCam.ipa --clobber
