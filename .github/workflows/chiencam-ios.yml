@@ -5,7 +5,7 @@ on:
 permissions: { contents: write }
 jobs:
   app:
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -52,4 +52,4 @@ jobs:
         run: |
           gh release view chiencam >/dev/null 2>&1 || gh release create chiencam --target app-ios --title "ChienCam pour iPhone" --notes "App Station pour l'iPhone de la maison."
           zip -qr captures.zip shots
-          gh release upload chiencam captures.zip --clobber
+          gh release upload chiencam ChienCam.ipa captures.zip --clobber
