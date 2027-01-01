@@ -51,4 +51,5 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release view chiencam >/dev/null 2>&1 || gh release create chiencam --target app-ios --title "ChienCam pour iPhone" --notes "App Station pour l'iPhone de la maison."
-          gh release upload chiencam ChienCam.ipa --clobber
+          zip -qr captures.zip shots
+          gh release upload chiencam ChienCam.ipa captures.zip --clobber
